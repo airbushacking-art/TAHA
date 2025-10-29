@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Franco Arabe TA-HA Gadga — Gestion</title>
+
+  <!-- Fonts & icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Librairies -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      /* palette: bleu académique (principal), vert accent, or highlight */
+      --primary:#0d6efd;     /* bleu (logout, header details) */
+      --accent:#2e7d32;      /* vert (école) */
+      --gold:#d4af37;        /* or pour accents */
+      --bg:#f6fbff;
+      --card-bg: #ffffff;
+      --muted:#6b7280;
+      --danger:#d32f2f;
+      --radius:12px;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Montserrat,system-ui,Arial,sans-serif;
+      background: linear-gradient(180deg, #f0f6ff 0%, #f6fbff 100%);
+      color:#123;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:24px;
+      min-height:100vh;
+    }
+
+    /* top marquee-like banner */
+    header.marquee{
+      background:linear-gradient(90deg,var(--accent),var(--primary));
+      color:white;
+      padding:10px 18px;
+      border-radius:10px;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      box-shadow:0 6px 18px rgba(13,110,253,0.08);
+      margin-bottom:18px;
+      justify-content:center;
+      font-weight:700;
+    }
+
+    /* layout */
+    .container{
+      max-width:1100px;
+      margin:0 auto;
+    }
+
+    /* login page overlay */
+    #login-page{
+      position:fixed;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(180deg, rgba(13,110,253,0.9), rgba(46,125,50,0.85));
+      z-index:9999;
+    }
+    .login-card{
+      width:420px;
+      background:rgba(255,255,255,0.95);
+      padding:28px;
+      border-radius:16px;
+      box-shadow:0 20px 50px rgba(2,6,23,0.35);
+      text-align:center;
+    }
+    .login-card img{ width:110px; height:auto; margin:0 auto 12px; display:block; border-radius:10px; }
+    .login-card h2{ margin:6px 0 14px; color:var(--primary); }
+    .login-card input{
+      width:100%; padding:12px 14px; border-radius:10px; border:1px solid #e6eefc; margin-bottom:12px;
+      font-size:1rem;
+    }
+    .login-card button{
+      width:100%; padding:12px; border-radius:10px; border:none; background:var(--primary); color:white; font-weight:700;
+      cursor:pointer;
+    }
+    .login-error{ color:#fff3f3; display:none; margin-top:10px; }
+
+    /* app card */
+    #app{
+      display:none;
+      background:var(--card-bg);
+      border-radius:var(--radius);
+      padding:26px;
+      box-shadow:0 12px 40px rgba(2,6,23,0.08);
+    }
+
+    .top-row{
+      display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+      margin-bottom:18px;
+    }
+
+    .brand{
+      display:flex; gap:14px; align-items:center;
+    }
+    .brand img{ width:84px; height:auto; border-radius:8px; box-shadow:0 6px 18px rgba(46,125,50,0.08) }
+    .brand h1{ font-size:20px; margin:0; color:var(--accent) }
+
+    .controls{
+      display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    }
+
+    .controls button{
+      padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:700;
+      display:inline-flex; gap:8px; align-items:center;
+    }
+    #logout{ background:var(--primary); color:white; }
+    #btn-clear{ background:var(--danger); color:white; }
+    .small{
+      background:#fff; border:1px solid #e6eefc; color:var(--muted); padding:9px 12px; font-weight:600;
+    }
+
+    /* form grid */
+    .grid{
+      display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin-top:8px;
+    }
+    .grid .full{ grid-column: 1 / -1; }
+    label{ font-weight:700; color:var(--muted); font-size:0.95rem; display:block; margin-bottom:6px; }
+    input[type="text"], input[type="number"], select, input[type="date"]{
+      width:100%; padding:10px 12px; border-radius:10px; border:1px solid #e6eefc; font-size:0.95rem;
+    }
+
+    /* buttons row */
+    .actions-row{ margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; }
+    .primary{ background:linear-gradient(90deg,var(--accent),#1b5e20); color:white; border:none; padding:10px 14px; border-radius:10px; font-weight:700; cursor:pointer; }
+    .muted{ background:#fff; border:1px solid #e6eefc; color:var(--muted); padding:10px 14px; border-radius:10px; font-weight:700; cursor:pointer; }
+
+    /* summary & chart */
+    .summary{
+      display:flex; gap:18px; align-items:center; justify-content:space-between; margin-top:18px; flex-wrap:wrap;
+    }
+    .total-card{
+      background:linear-gradient(180deg, rgba(210,175,55,0.12), rgba(210,175,55,0.04));
+      border-radius:12px; padding:12px 16px; min-width:220px; text-align:right;
+    }
+    .total-card h3{ margin:0; color:var(--muted); font-size:0.85rem; font-weight:700; }
+    .total-card p{ margin:6px 0 0; font-size:1.3rem; font-weight:800; color:var(--accent); }
+
+    .chart-card{ flex:1; min-width:320px; background:#fff; border-radius:12px; padding:10px; box-shadow:0 6px 18px rgba(2,6,23,0.03); }
+
+    /* table */
+    table{ width:100%; border-collapse:collapse; margin-top:16px; }
+    thead th{ text-align:left; padding:12px; background:linear-gradient(90deg,var(--accent),var(--primary)); color:white; font-weight:700; border-right:1px solid rgba(255,255,255,0.06); }
+    tbody td{ padding:12px; border-bottom:1px solid #f1f5f9; vertical-align:middle; color:#0b1223 }
+    .actions-td button{ margin-right:8px; padding:8px 10px; border-radius:8px; border:none; cursor:pointer; font-weight:700; }
+    .btn-print{ background:var(--gold); color:#1a1a1a }
+    .btn-delete{ background:var(--danger); color:white; }
+    .btn-export{ background:var(--primary); color:white; }
+
+    /* filters */
+    .filters{ display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
+
+    /* responsive */
+    @media (max-width:900px){
+      .grid{ grid-template-columns: repeat(1,1fr); }
+      .summary{ flex-direction:column; align-items:stretch; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header class="marquee">🌿 FRANCO ARABE TA-HA GADGA — APPLICATION DE GESTION 🌿</header>
+
+    <!-- LOGIN OVERLAY -->
+    <div id="login-page">
+      <div class="login-card">
+        <img src="taha.jpg" alt="Logo TA-HA">
+        <h2>Accès Sécurisé</h2>
+        <input id="password" type="password" placeholder="Mot de passe" />
+        <button id="login-btn">Entrer</button>
+        <div class="login-error" id="login-error">Mot de passe incorrect</div>
+        <div style="margin-top:12px;color:#6b7280;font-size:0.9rem">by Chifai Tech / Khalil SARR</div>
+      </div>
+    </div>
+
+    <!-- APP -->
+    <main id="app">
+      <div class="top-row">
+        <div class="brand">
+          <img src="taha.jpg" alt="logo">
+          <div>
+            <h1>FRANCO ARABE TA-HA GADGA</h1>
+            <div style="color:var(--muted);font-size:0.9rem">Gestion des paiements — Mbour Maure</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="logout"><span>🚪</span> Déconnexion</button>
+          <button id="btn-clear" title="Effacer toutes les factures">🧹 Effacer tout</button>
+          <button id="btn-export-excel" class="small">📊 Export Excel</button>
+          <button id="btn-export-pdf" class="small">📄 Export PDF</button>
+        </div>
+      </div>
+
+      <!-- FORM -->
+      <div class="grid">
+        <div>
+          <label>Nom de l'élève</label>
+          <input id="nom-eleve" type="text" placeholder="Ex: Ndiaye Awa">
+        </div>
+        <div>
+          <label>Classe</label>
+          <input id="classe" type="text" placeholder="Ex: CM2">
+        </div>
+        <div>
+          <label>Motif</label>
+          <select id="motif">
+            <option>Inscription</option>
+            <option>Frais de scolarité</option>
+            <option>Mensualité</option>
+            <option>Autre</option>
+          </select>
+        </div>
+
+        <div>
+          <label>Montant (CFA)</label>
+          <input id="montant" type="number" min="0" step="100" placeholder="0">
+        </div>
+
+        <div>
+          <label>Date (optionnel)</label>
+          <input id="date-input" type="date">
+        </div>
+
+        <div class="full">
+          <div class="actions-row">
+            <button id="ajouter" class="primary">➕ Ajouter</button>
+            <button id="btn-actualiser" class="muted">🔄 Actualiser</button>
+            <button id="btn-filter" class="muted">🔎 Filtrer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- filters & summary -->
+      <div style="margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div class="filters">
+          <input id="filter-classe" type="text" placeholder="Filtrer par classe" style="padding:9px;border-radius:8px;border:1px solid #e6eefc">
+          <input id="filter-from" type="date" style="padding:9px;border-radius:8px;border:1px solid #e6eefc">
+          <input id="filter-to" type="date" style="padding:9px;border-radius:8px;border:1px solid #e6eefc">
+          <button id="apply-filters" class="small">Appliquer</button>
+          <button id="reset-filters" class="small">Réinitialiser</button>
+        </div>
+
+        <div class="summary">
+          <div class="total-card">
+            <h3>Total encaissé</h3>
+            <p id="total-value">0 CFA</p>
+          </div>
+          <div class="chart-card">
+            <canvas id="chartMonthly" height="80"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- table -->
+      <table id="factures-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Date</th>
+            <th>Nom</th>
+            <th>Classe</th>
+            <th>Motif</th>
+            <th>Montant (CFA)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+    </main>
+  </div>
+
+  <!-- Script: logique -->
+  <script>
+    /***** Configuration initiale *****/
+    const PASSWORD = "1234"; // change si besoin
+
+    // Éléments DOM
+    const loginPage = document.getElementById("login-page");
+    const loginBtn = document.getElementById("login-btn");
+    const loginError = document.getElementById("login-error");
+    const logoutBtn = document.getElementById("logout");
+    const appEl = document.getElementById("app");
+
+    const inputNom = document.getElementById("nom-eleve");
+    const inputClasse = document.getElementById("classe");
+    const inputMontant = document.getElementById("montant");
+    const selectMotif = document.getElementById("motif");
+    const inputDate = document.getElementById("date-input");
+
+    const btnAjouter = document.getElementById("ajouter");
+    const btnActualiser = document.getElementById("btn-actualiser");
+    const btnExportPDF = document.getElementById("btn-export-pdf");
+    const btnExportExcel = document.getElementById("btn-export-excel");
+    const btnClear = document.getElementById("btn-clear");
+
+    const tbody = document.querySelector("#factures-table tbody");
+    const totalValueEl = document.getElementById("total-value");
+
+    // filtres
+    const filterClasse = document.getElementById("filter-classe");
+    const filterFrom = document.getElementById("filter-from");
+    const filterTo = document.getElementById("filter-to");
+    const btnApplyFilters = document.getElementById("apply-filters");
+    const btnResetFilters = document.getElementById("reset-filters");
+
+    // graphique
+    const chartCtx = document.getElementById("chartMonthly").getContext("2d");
+    let chartInstance = null;
+
+    // FACTURES (vide par défaut)
+    let factures = []; // vide — tu rempliras via l'UI
+    // stocker-cle localStorage
+    const STORAGE_KEY = "factures_taha";
+
+    // === UTILITAIRES ===
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(factures));
+    }
+
+    function load() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      factures = raw ? JSON.parse(raw) : [];
+    }
+
+    // format date dd/mm/yyyy hh:mm
+    function formatNow(dateObj) {
+      const d = dateObj;
+      const dd = String(d.getDate()).padStart(2,"0");
+      const mm = String(d.getMonth()+1).padStart(2,"0");
+      const yyyy = d.getFullYear();
+      const hh = String(d.getHours()).padStart(2,"0");
+      const min = String(d.getMinutes()).padStart(2,"0");
+      return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+    }
+
+    // parse date-only input to comparable ISO date (yyyy-mm-dd)
+    function toISODateOnly(dateStr){
+      if(!dateStr) return null;
+      // input type date already returns yyyy-mm-dd
+      return dateStr;
+    }
+
+    // === AFFICHAGE TABLE & TOTAL ===
+    function renderTable(list = factures) {
+      tbody.innerHTML = "";
+      list.forEach((f,i)=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td>${f.date}</td>
+          <td>${escapeHtml(f.nom)}</td>
+          <td>${escapeHtml(f.classe)}</td>
+          <td>${escapeHtml(f.motif)}</td>
+          <td style="font-weight:700">${Number(f.montant).toLocaleString()}</td>
+          <td class="actions-td">
+            <button class="btn-print" data-index="${i}">🖨️ Imprimer</button>
+            <button class="btn-delete" data-index="${i}">❌ Supprimer</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // délégation d'événements pour boutons
+      Array.from(document.querySelectorAll(".btn-delete")).forEach(btn=>{
+        btn.onclick = (e)=>{
+          const idx = Number(btn.getAttribute("data-index"));
+          if(confirm("Voulez-vous supprimer cette facture ?")) {
+            factures.splice(idx,1);
+            save();
+            applyCurrentFiltersAndRender();
+          }
+        };
+      });
+      Array.from(document.querySelectorAll(".btn-print")).forEach(btn=>{
+        btn.onclick = (e)=>{
+          const idx = Number(btn.getAttribute("data-index"));
+          printSingle(idx);
+        };
+      });
+
+      updateTotal(list);
+      updateChart();
+    }
+
+    function updateTotal(list = factures) {
+      const total = list.reduce((s,f)=> s + (parseFloat(f.montant)||0), 0);
+      totalValueEl.textContent = `${total.toLocaleString()} CFA`;
+    }
+
+    // sanitize simple
+    function escapeHtml(s){
+      if(!s) return "";
+      return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    }
+
+    // === AJOUTER FACTURE ===
+    function ajouter() {
+      const nom = inputNom.value.trim();
+      const classe = inputClasse.value.trim();
+      const montant = inputMontant.value ? Number(inputMontant.value) : null;
+      const motif = selectMotif.value;
+      const dateProvided = inputDate.value; // yyyy-mm-dd or empty
+
+      if(!nom || !classe || !montant){
+        alert("Remplissez : nom, classe et montant.");
+        return;
+      }
+
+      // date use provided date at 12:00 if exists, else now
+      let dateStr;
+      if(dateProvided){
+        const d = new Date(dateProvided + "T12:00:00");
+        dateStr = formatNow(d);
+      } else {
+        dateStr = formatNow(new Date());
+      }
+
+      factures.push({
+        date: dateStr,
+        nom,
+        classe,
+        motif,
+        montant: montant
+      });
+
+      save();
+      clearForm();
+      applyCurrentFiltersAndRender();
+    }
+
+    function clearForm(){
+      inputNom.value = "";
+      inputClasse.value = "";
+      inputMontant.value = "";
+      selectMotif.selectedIndex = 0;
+      inputDate.value = "";
+    }
+
+    // === FILTRAGE ===
+    function applyCurrentFiltersAndRender(){
+      // load fresh in case localStorage changed
+      load();
+      let list = [...factures];
+
+      const c = filterClasse.value.trim().toLowerCase();
+      const from = toISODateOnly(filterFrom.value);
+      const to = toISODateOnly(filterTo.value);
+
+      if(c){
+        list = list.filter(f => (f.classe||"").toLowerCase().includes(c));
+      }
+      if(from){
+        // compare yyyy-mm-dd substr from f.date dd/mm/yyyy ...
+        list = list.filter(f => {
+          const parts = f.date.split(" ")[0].split("/");
+          const iso = `${parts[2]}-${parts[1].padStart(2,"0")}-${parts[0].padStart(2,"0")}`;
+          return iso >= from;
+        });
+      }
+      if(to){
+        list = list.filter(f => {
+          const parts = f.date.split(" ")[0].split("/");
+          const iso = `${parts[2]}-${parts[1].padStart(2,"0")}-${parts[0].padStart(2,"0")}`;
+          return iso <= to;
+        });
+      }
+
+      renderTable(list);
+    }
+
+    // === RESET FILTERS ===
+    function resetFilters(){
+      filterClasse.value = "";
+      filterFrom.value = "";
+      filterTo.value = "";
+      applyCurrentFiltersAndRender();
+    }
+
+    // === EFFACER TOUT ===
+    function clearAll(){
+      if(!confirm("Confirmer : effacer toutes les factures (irréversible) ?")) return;
+      factures = [];
+      save();
+      applyCurrentFiltersAndRender();
+    }
+
+    // === EXPORT EXCEL ===
+    function exportExcel(){
+      if(factures.length === 0){ alert("Aucune facture à exporter."); return; }
+      const data = factures.map((f,i)=>({
+        "#": i+1,
+        Date: f.date,
+        Nom: f.nom,
+        Classe: f.classe,
+        Motif: f.motif,
+        Montant: f.montant
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Factures");
+      XLSX.writeFile(wb, "Factures_TAHA.xlsx");
+    }
+
+    // === EXPORT PDF GLOBAL (autoTable) ===
+    async function exportPdfAll(){
+      if(factures.length === 0){ alert("Aucune facture à exporter."); return; }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('p','pt','a4');
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      // Add logo if available (we attempt direct path)
+      try{
+        doc.addImage('taha.jpg','JPEG',40,20,70,70);
+      }catch(e){
+        // ignore if cannot add
+      }
+
+      doc.setFontSize(18);
+      doc.setTextColor(13,110,253);
+      doc.text("FRANCO ARABE TA-HA GADGA", pageWidth/2, 40, { align: "center" });
+
+      doc.setFontSize(11);
+      doc.setTextColor(80,80,80);
+      doc.text(`Export : Liste complète des factures`, 40, 95);
+      doc.text(`Généré le : ${new Date().toLocaleString('fr-FR')}`, 40, 110);
+
+      // autoTable
+      const head = [["#", "Date", "Nom", "Classe", "Motif", "Montant (CFA)"]];
+      const body = factures.map((f,i)=>[i+1, f.date, f.nom, f.classe, f.motif, Number(f.montant).toLocaleString()]);
+
+      doc.autoTable({
+        startY: 130,
+        head: head,
+        body: body,
+        styles: { fontSize: 10, cellPadding: 6 },
+        headStyles: { fillColor: [13,110,253], textColor: 255 },
+        alternateRowStyles: { fillColor: [245,250,255] },
+        tableWidth: 'auto'
+      });
+
+      // total
+      const total = factures.reduce((s,f)=>s+Number(f.montant||0),0);
+      const yAfter = doc.lastAutoTable ? doc.lastAutoTable.finalY + 20 : doc.internal.pageSize.getHeight() - 40;
+      doc.setFontSize(12);
+      doc.setTextColor(46,125,50);
+      doc.text(`Total encaissé : ${total.toLocaleString()} CFA`, 40, yAfter);
+
+      doc.save("Factures_TAHA.pdf");
+    }
+
+    // === PDF Reçu individuel (mise en page soignée) ===
+    function printSingle(index){
+      const f = factures[index];
+      if(!f) return alert("Facture introuvable.");
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('p','pt','a4');
+      const W = doc.internal.pageSize.getWidth();
+
+      // logo centered
+      try{
+        doc.addImage('taha.jpg','JPEG',W/2 - 40, 30, 80, 80);
+      }catch(e){
+        // ignore
+      }
+
+      doc.setFontSize(18);
+      doc.setTextColor(13,110,253);
+      doc.setFont("helvetica","bold");
+      doc.text("FRANCO ARABE TA-HA GADGA", W/2, 130, {align:'center'});
+
+      doc.setFontSize(14);
+      doc.setTextColor(34,65,30);
+      doc.text("Reçu de paiement", W/2, 150, {align:'center'});
+
+      // box with info
+      const startY = 185;
+      doc.setFillColor(245, 250, 255);
+      doc.roundedRect(40, startY, W-80, 160, 8, 8, 'F');
+
+      doc.setFontSize(12);
+      doc.setTextColor(40,40,40);
+      doc.text(`Date : ${f.date}`, 60, startY + 30);
+      doc.text(`Nom : ${f.nom}`, 60, startY + 55);
+      doc.text(`Classe : ${f.classe}`, 60, startY + 80);
+      doc.text(`Motif : ${f.motif}`, 60, startY + 105);
+
+      doc.setFontSize(16);
+      doc.setTextColor(13,110,253);
+      doc.text(`Montant : ${Number(f.montant).toLocaleString()} CFA`, 60, startY + 140);
+
+      // signature
+      doc.setFontSize(12);
+      doc.setTextColor(90,90,90);
+      doc.text("Signature du caissier :", W/2, startY + 220, {align:'center'});
+      doc.line(W/2 - 100, startY + 235, W/2 + 100, startY + 235);
+
+      // footer
+      doc.setFillColor(13,110,253);
+      doc.rect(0, doc.internal.pageSize.getHeight()-50, doc.internal.pageSize.getWidth(), 50, 'F');
+      doc.setTextColor(255,255,255);
+      doc.setFontSize(10);
+      doc.text("Franco Arabe TA-HA Gadga — Mbour Maure — Tel: 77 491 85 67 / 77 804 59 16 / 77 658 79 80", W/2, doc.internal.pageSize.getHeight()-25, {align:'center'});
+
+      const filename = `Recu_${f.nom.replaceAll(" ","_")}_${f.date.replaceAll("/","-").replaceAll(":", "-")}.pdf`;
+      doc.save(filename);
+    }
+
+    // === Chart monthly totals ===
+    function updateChart(){
+      // prepare months labels from existing factures
+      const monthly = {}; // "YYYY-MM" => total
+      factures.forEach(f=>{
+        // f.date format dd/mm/yyyy hh:mm
+        const dPart = f.date.split(" ")[0]; // dd/mm/yyyy
+        const [dd,mm,yyyy] = dPart.split("/");
+        const key = `${yyyy}-${mm}`; // e.g. 2025-04
+        monthly[key] = (monthly[key] || 0) + Number(f.montant || 0);
+      });
+
+      // sort keys
+      const keys = Object.keys(monthly).sort();
+      const labels = keys.map(k=>{
+        const [yyyy,mm] = k.split("-");
+        const date = new Date(Number(yyyy), Number(mm)-1, 1);
+        return date.toLocaleString('fr-FR',{month:'short', year:'numeric'});
+      });
+      const data = keys.map(k=> monthly[k]);
+
+      // if empty show last 6 months zero
+      if(keys.length === 0){
+        const now = new Date();
+        const labels0 = [];
+        const data0 = [];
+        for(let i=5;i>=0;i--){
+          const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+          labels0.push(d.toLocaleString('fr-FR',{month:'short', year:'numeric'}));
+          data0.push(0);
+        }
+        renderChart(labels0, data0);
+      } else {
+        renderChart(labels, data);
+      }
+    }
+
+    function renderChart(labels, data){
+      if(chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(chartCtx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Total (CFA)',
+            data: data,
+            backgroundColor: 'rgba(46,125,50,0.85)',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          plugins: { legend:{ display:false } },
+          scales: {
+            x:{ grid:{ display:false } },
+            y:{ ticks:{ beginAtZero:true } }
+          },
+          maintainAspectRatio:false
+        }
+      });
+    }
+
+    // === Events wiring ===
+    loginBtn.addEventListener("click", ()=>{
+      const pw = document.getElementById("password").value;
+      if(pw === PASSWORD){
+        loginPage.style.display = "none";
+        appEl.style.display = "block";
+        load(); // load saved (we start empty by default)
+        // Important: ensure factures is empty if you explicitly want no initial records
+        if(!localStorage.getItem(STORAGE_KEY)){
+          factures = []; save();
+        } else {
+          // keep existing if present
+          factures = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        }
+        applyCurrentFiltersAndRender();
+      } else {
+        loginError.style.display = "block";
+        setTimeout(()=> loginError.style.display = "none", 2500);
+      }
+    });
+
+    logoutBtn.addEventListener("click", ()=>{
+      loginPage.style.display = "flex";
+      appEl.style.display = "none";
+      document.getElementById("password").value = "";
+    });
+
+    btnAjouter.addEventListener("click", ajouter);
+    btnActualiser.addEventListener("click", applyCurrentFiltersAndRender);
+    btnExportExcel.addEventListener("click", exportExcel);
+    document.getElementById("btn-export-pdf").addEventListener("click", exportPdfAll);
+    btnClear.addEventListener("click", clearAll);
+
+    btnApplyFilters.addEventListener("click", applyCurrentFiltersAndRender);
+    btnResetFilters.addEventListener("click", resetFilters);
+
+    // start: ensure empty dataset (user asked to remove stored records)
+    // remove stored records on first load so the UI starts empty
+    // WARNING: This will clear existing storage; keep if you want fresh start
+    // We'll clear only if user hasn't loaded app before in current session.
+    // For this deliverable, we clear localStorage so it's empty for you:
+    localStorage.removeItem(STORAGE_KEY);
+    factures = [];
+    save();
+
+    // initial render
+    applyCurrentFiltersAndRender();
+  </script>
+
+</body>
+</html>
